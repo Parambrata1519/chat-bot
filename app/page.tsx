@@ -5,9 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-// ✅ Correct way for Next.js
-const API_KEY = process.env.NEXT_PUBLIC_API_KEY as string;
-
 type Role = "user" | "ai";
 
 interface Message {
@@ -43,6 +40,8 @@ declare global {
   }
 }
 
+const API_KEY = process.env.NEXT_PUBLIC_API_KEY as string;
+
 const Chat: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState<string>("");
@@ -51,10 +50,10 @@ const Chat: React.FC = () => {
   const [fileUploaded, setFileUploaded] = useState<boolean>(false);
   const messageEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Load PDF.js
   useEffect(() => {
     const script = document.createElement("script");
-    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js";
+    script.src =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js";
     script.onload = () => {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";
@@ -76,6 +75,7 @@ const Chat: React.FC = () => {
         text += pageText + "\n";
       }
 
+      console.log("Parsed PDF content:", text);
       setPdfText(text);
       setFileUploaded(true);
     };
@@ -89,7 +89,7 @@ const Chat: React.FC = () => {
     }
   };
 
-  const handleSend = async () => {
+  const handleSend = async (): Promise<void> => {
     const trimmed = input.trim();
     if (!trimmed) return;
 
@@ -107,16 +107,15 @@ const Chat: React.FC = () => {
 
     try {
       const contents: GeminiRequest["contents"] = [
-  ...messages.map((m) => ({
-    role: (m.role === "user" ? "user" : "model") as "user" | "model",
-    parts: [{ text: m.content }],
-  })),
-  {
-    role: "user",
-    parts: [{ text: trimmed }],
-  },
-];
-
+        ...messages.map((m) => ({
+          role: (m.role === "user" ? "user" : "model") as "user" | "model",
+          parts: [{ text: m.content }],
+        })),
+        {
+          role: "user",
+          parts: [{ text: combinedContent }],
+        },
+      ];
 
       const payload: GeminiRequest = { contents };
 
@@ -129,19 +128,31 @@ const Chat: React.FC = () => {
         }
       );
 
-      if (!res.ok) throw new Error(`API error: ${res.status}`);
+      if (!res.ok) {
+        throw new Error(`API error: ${res.status}`);
+      }
 
       const data: GeminiResponse = await res.json();
       const aiText =
         data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
         "⚠️ No valid response from AI.";
 
-      setMessages((prev) => [...prev, { id: Date.now() + 1, role: "ai", content: aiText }]);
+      const aiMessage: Message = {
+        id: Date.now() + 1,
+        role: "ai",
+        content: aiText,
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
     } catch (error) {
       console.error("Error fetching AI reply:", error);
       setMessages((prev) => [
         ...prev,
-        { id: Date.now() + 2, role: "ai", content: "⚠️ Failed to get response from AI." },
+        {
+          id: Date.now() + 2,
+          role: "ai",
+          content: "⚠️ Failed to get response from AI.",
+        },
       ]);
     } finally {
       setLoading(false);
@@ -154,12 +165,11 @@ const Chat: React.FC = () => {
 
   return (
     <div className="flex flex-col h-screen max-w-3xl mx-auto p-4 bg-white text-black">
-      <h1 className="text-3xl font-bold mb-2 text-center">MyChatbot</h1>
-      <h2 className="text-xl font-semibold mb-4 text-center">ChatGPT Inspired Chatbot</h2>
+      <h1 className="text-3xl font-bold mb-4 text-center">MyChatbot</h1>
 
       <Card className="flex-1 overflow-hidden bg-gray-50">
         <CardContent className="p-4 h-full">
-          <ScrollArea className="h-full space-y-4">
+          <ScrollArea className="h-full flex flex-col space-y-3 pr-2">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -187,18 +197,37 @@ const Chat: React.FC = () => {
         </CardContent>
       </Card>
 
-      <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="mt-4 flex gap-2">
-        <Input type="file" accept="application/pdf" onChange={handleFileUpload} className="flex-1" />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSend();
+        }}
+        className="mt-4 flex gap-2"
+      >
+        <Input
+          type="file"
+          accept="application/pdf"
+          onChange={handleFileUpload}
+          className="flex-1"
+        />
       </form>
 
-      <form onSubmit={(e) => { e.preventDefault(); handleSend(); }} className="mt-2 flex gap-2">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSend();
+        }}
+        className="mt-2 flex gap-2"
+      >
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Type your message..."
           className="flex-1"
         />
-        <Button type="submit" disabled={loading}>Send</Button>
+        <Button type="submit" disabled={loading}>
+          Send
+        </Button>
       </form>
     </div>
   );
